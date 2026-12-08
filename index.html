@@ -1,0 +1,2609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>FocusNotes — Clean Notes, To-Do & Focus PWA</title>
+  <meta name="description" content="A clean, mobile-friendly Apple Notes-inspired Focus, To-Do List, and TXT Notepad PWA with Custom Themes, 1-Tap Copy, Voice Typing, PIN Lock, and Share-as-Image." />
+  <meta name="theme-color" content="#FAF9F6" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="FocusNotes" />
+  <meta property="og:title" content="FocusNotes — Clean Notes, To-Do & Focus PWA" />
+  <meta property="og:description" content="Mobile-friendly Notes, To-Do List, TXT Notepad, 1-Tap Copy, Custom Themes & Share-as-Image." />
+  <meta property="og:type" content="website" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* ==================== DESIGN TOKENS & CUSTOM THEME VARIABLES ==================== */
+    :root {
+      --app-bg: #FAF9F6;
+      --app-sidebar: #F2F0EB;
+      --app-card: #FFFFFF;
+      --app-surface: rgba(0, 0, 0, 0.045);
+      --app-hover: rgba(0, 0, 0, 0.065);
+      --app-text: #1D1D1F;
+      --app-muted: #6E6E73;
+      --app-border: rgba(0, 0, 0, 0.08);
+      --app-accent: #D98A00;
+      --app-accent-soft: rgba(217, 138, 0, 0.13);
+      --app-accent-border: rgba(217, 138, 0, 0.35);
+      --app-accent-contrast: #FFFFFF;
+      --app-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --app-editor-size: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--app-bg);
+      color: var(--app-text);
+      font-family: var(--app-font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Theme Utility Classes */
+    .t-bg { background-color: var(--app-bg); }
+    .t-sidebar { background-color: var(--app-sidebar); }
+    .t-card { background-color: var(--app-card); }
+    .t-surface { background-color: var(--app-surface); }
+    .t-hover:hover { background-color: var(--app-hover); }
+    .t-text { color: var(--app-text); }
+    .t-muted { color: var(--app-muted); }
+    .t-border { border-color: var(--app-border); }
+    .t-accent-bg { background-color: var(--app-accent); color: var(--app-accent-contrast); }
+    .t-accent-text { color: var(--app-accent); }
+    .t-accent-soft { background-color: var(--app-accent-soft); }
+    .t-accent-border { border-color: var(--app-accent-border); }
+    .editor-text-size { font-size: var(--app-editor-size); }
+
+    /* Safe Area Padding for iOS / Android Notches */
+    .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .pt-safe { padding-top: env(safe-area-inset-top); }
+
+    /* Subtle Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.25); border-radius: 999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Smooth Animations */
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-modal { animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .animate-toast { animation: toastSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes pulseMic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .mic-recording {
+      background-color: #EF4444 !important;
+      color: #FFFFFF !important;
+      animation: pulseMic 1.2s infinite;
+    }
+
+    /* Apple-style Toggle Switch */
+    .ios-switch {
+      appearance: none;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.3);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+    .ios-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .ios-switch:checked { background: var(--app-accent); }
+    .ios-switch:checked::after { transform: translateX(18px); }
+
+    /* Clean Print / Save PDF Styling */
+    @media print {
+      body { height: auto !important; overflow: visible !important; background: #FFFFFF !important; color: #1D1D1F !important; }
+      #sidebar, header, #desktop-utility-bar, #mobile-editor-bar, #trash-banner, #view-filter-bar, #clear-completed-btn, #add-task-row, #text-utils-bar, #toast, #focus-modal, #share-modal, #install-modal, #github-modal, #theme-modal, #pin-modal {
+        display: none !important;
+      }
+      #editor-pane, #editor-scroll { display: block !important; overflow: visible !important; height: auto !important; }
+    }
+  </style>
+</head>
+<body class="t-bg t-text select-none sm:select-auto">
+
+  <!-- ==================== MAIN APP SHELL (2-PANE MOBILE-FIRST) ==================== -->
+  <div id="app-shell" class="h-full w-full flex overflow-hidden relative">
+
+    <!-- ==================== LEFT SIDEBAR (NOTES LIST) ==================== -->
+    <aside id="sidebar" class="w-full md:w-[340px] lg:w-[360px] shrink-0 h-full t-sidebar border-r t-border flex flex-col z-20 transition-all">
+
+      <!-- Sidebar Top Header -->
+      <div class="pt-safe px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl t-accent-bg flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[17px] font-bold tracking-tight leading-tight truncate">FocusNotes</h1>
+            <p id="sidebar-count" class="text-[11.5px] t-muted leading-tight">0 notes</p>
+          </div>
+        </div>
+
+        <!-- Prominent Split + New Note Button -->
+        <div class="relative flex items-center">
+          <button onclick="createNewNote()" class="h-9 pl-3.5 pr-2.5 rounded-l-full t-accent-bg text-[13px] font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 active:scale-95 transition-all" title="New Note (Alt+N)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            <span>New</span>
+          </button>
+          <button id="new-note-menu-btn" onclick="toggleNewNoteMenu(event)" class="h-9 px-2 rounded-r-full t-accent-bg border-l border-white/25 hover:opacity-95 active:scale-95 transition-all" title="Templates" aria-label="New Note Templates">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+          </button>
+
+          <!-- Template Dropdown -->
+          <div id="new-note-menu" class="hidden absolute right-0 top-11 w-52 t-card rounded-2xl shadow-xl border t-border py-1.5 z-40 text-[13.5px]">
+            <div class="px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider t-muted">New From Template</div>
+            <button onclick="createFromTemplate('blank')" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5"><span>📝</span> Blank Note</button>
+            <button onclick="createFromTemplate('daily')" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5"><span>☀️</span> Daily To-Do Plan</button>
+            <button onclick="createFromTemplate('sprint')" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5"><span>🎯</span> Focus Sprint</button>
+            <button onclick="createFromTemplate('meeting')" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5"><span>📋</span> Quick Meeting</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search Pill -->
+      <div class="px-4 pb-2.5">
+        <div class="relative flex items-center">
+          <svg class="w-4 h-4 t-muted absolute left-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+          </svg>
+          <input id="search-input" type="text" oninput="setSearch(this.value)" placeholder="Search notes or tasks..." class="w-full h-10 pl-10 pr-8 rounded-2xl t-surface text-[14px] outline-none placeholder:opacity-55 focus:ring-2 focus:ring-amber-400/40 transition-all" />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 w-6 h-6 rounded-full t-hover flex items-center justify-center t-muted text-xs" aria-label="Clear search">✕</button>
+        </div>
+      </div>
+
+      <!-- Horizontal Category Chips -->
+      <div id="category-chips" class="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
+
+      <!-- Scrollable Notes List -->
+      <div id="notes-list" class="flex-1 overflow-y-auto px-3 pb-4 space-y-2"></div>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="px-3.5 py-2.5 pb-safe border-t t-border flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1">
+          <button onclick="openThemeModal()" class="w-8 h-8 rounded-full flex items-center justify-center t-muted t-hover transition-colors" title="Custom Theme Studio" aria-label="Custom Theme">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.098 19.902a3.75 3.75 0 005.304 0l6.401-6.402M6.75 21A3.75 3.75 0 013 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 003.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008z"/></svg>
+          </button>
+          <button onclick="exportBackupJSON()" class="w-8 h-8 rounded-full flex items-center justify-center t-muted t-hover transition-colors" title="Backup All Notes (JSON)" aria-label="Export JSON Backup">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+          </button>
+          <button onclick="document.getElementById('import-json-input').click()" class="w-8 h-8 rounded-full flex items-center justify-center t-muted t-hover transition-colors" title="Restore JSON Backup" aria-label="Import JSON Backup">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+          </button>
+          <button onclick="openGitHubModal()" class="w-8 h-8 rounded-full flex items-center justify-center t-muted t-hover transition-colors" title="Download Full ZIP / GitHub Kit" aria-label="Download Full ZIP">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          </button>
+          <input id="import-json-input" type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+          <input id="import-txt-input" type="file" accept=".txt,.md,text/plain" onchange="importTxtFile(event)" class="hidden" />
+        </div>
+        <button onclick="handleInstallClick()" class="h-8 px-3 rounded-full text-[12px] font-semibold t-accent-text t-accent-soft hover:opacity-90 flex items-center gap-1.5 transition-all" title="Install as Web App">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"/></svg>
+          <span>Install App</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT EDITOR PANE ==================== -->
+    <main id="editor-pane" class="hidden md:flex flex-1 flex-col h-full t-bg min-w-0 relative">
+
+      <!-- Clean Top Toolbar -->
+      <header class="pt-safe h-14 px-3 sm:px-5 border-b t-border flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <!-- Mobile Back to Notes -->
+          <button onclick="showMobileList()" class="md:hidden h-9 px-2.5 rounded-full t-hover flex items-center gap-1 t-accent-text font-semibold text-[14px]" aria-label="Back to notes">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+            <span>Notes</span>
+          </button>
+
+          <!-- Desktop Toggle Sidebar -->
+          <button onclick="toggleDesktopSidebar()" class="hidden md:flex w-9 h-9 rounded-full t-hover items-center justify-center t-muted transition-colors" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+          </button>
+
+          <!-- Category Selector Pill -->
+          <select id="editor-category" onchange="updateNoteCategory(this.value)" class="h-8 px-2.5 rounded-full t-surface text-[12.5px] font-semibold t-muted outline-none cursor-pointer">
+            <option value="daily">☀️ Daily</option>
+            <option value="personal">🌿 Personal</option>
+            <option value="work">💼 Work</option>
+            <option value="ideas">💡 Ideas</option>
+          </select>
+        </div>
+
+        <!-- Right Quick Actions: Copy, Focus, Share Image, Theme, More -->
+        <div class="flex items-center gap-1 sm:gap-1.5">
+          <!-- 1-Tap Copy Full Note -->
+          <button onclick="copyAsPlainText(this)" class="h-9 px-3 rounded-full t-accent-soft t-accent-text text-[13px] font-semibold flex items-center gap-1.5 active:scale-95 transition-all" title="Copy Full Note">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+            <span class="copy-label hidden sm:inline">Copy</span>
+          </button>
+
+          <!-- Focus Timer Pill -->
+          <button onclick="openFocusModal()" class="h-9 px-3 rounded-full t-surface t-hover text-[13px] font-semibold flex items-center gap-1.5 transition-all" title="Focus Timer & Ambient Sounds">
+            <span id="header-timer-dot" class="w-2 h-2 rounded-full bg-emerald-500 hidden"></span>
+            <svg class="w-4 h-4 t-accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span id="header-timer-label" class="hidden sm:inline tabular-nums">Focus</span>
+          </button>
+
+          <!-- Share as Social Media Image -->
+          <button onclick="openShareStudio()" class="h-9 px-3 rounded-full t-accent-bg text-[13px] font-semibold flex items-center gap-1.5 shadow-sm hover:opacity-95 active:scale-95 transition-all" title="Share Note as Social Image">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"/></svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+
+          <!-- Custom Theme Button -->
+          <button onclick="openThemeModal()" class="w-9 h-9 rounded-full t-hover flex items-center justify-center t-muted transition-colors" title="Custom Theme Studio" aria-label="Custom Theme">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.098 19.902a3.75 3.75 0 005.304 0l6.401-6.402M6.75 21A3.75 3.75 0 013 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 003.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008z"/></svg>
+          </button>
+
+          <!-- More Options Menu (...) -->
+          <div class="relative">
+            <button id="more-menu-btn" onclick="toggleMoreMenu(event)" class="w-9 h-9 rounded-full t-hover flex items-center justify-center t-muted transition-colors" title="More Options" aria-label="More Options">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/></svg>
+            </button>
+
+            <div id="more-menu" class="hidden absolute right-0 top-11 w-56 t-card rounded-2xl shadow-2xl border t-border py-1.5 z-40 text-[13.5px]">
+              <button onclick="createNewNote(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>✨</span> New Blank Note
+              </button>
+              <button onclick="togglePinCurrent(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>📌</span> <span id="menu-pin-label">Pin to Top</span>
+              </button>
+              <button onclick="toggleLockCurrentNote(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>🔒</span> <span id="menu-lock-label">Lock Note (PIN)</span>
+              </button>
+              <button onclick="duplicateCurrentNote()" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>📑</span> Duplicate Note
+              </button>
+
+              <div class="my-1.5 border-t t-border"></div>
+              <div class="px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider t-muted">Export & Copy</div>
+              <button onclick="copyAsPlainText(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>📋</span> Copy Full Note
+              </button>
+              <button onclick="document.getElementById('import-txt-input').click(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>📂</span> Import .TXT File
+              </button>
+              <button onclick="exportTxtFile(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>📄</span> Download .TXT File
+              </button>
+              <button onclick="exportMarkdownFile(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>⬇️</span> Export Markdown (.md)
+              </button>
+              <button onclick="window.print(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>🖨️</span> Print / Save PDF
+              </button>
+
+              <div class="my-1.5 border-t t-border"></div>
+              <button onclick="openGitHubModal(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left t-hover flex items-center gap-2.5 transition-colors">
+                <span>📦</span> Full ZIP / GitHub Kit
+              </button>
+              <button onclick="trashCurrentNote(); closeMoreMenu();" class="w-full px-3.5 py-2.5 text-left hover:bg-red-500/10 text-red-500 flex items-center gap-2.5 transition-colors">
+                <span>🗑️</span> Move to Trash
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Trash Recovery Banner -->
+      <div id="trash-banner" class="hidden px-4 py-2.5 bg-red-500/10 border-b border-red-500/20 flex items-center justify-between gap-3 text-[13px]">
+        <span class="text-red-500 font-medium">This note is in Trash.</span>
+        <div class="flex items-center gap-2">
+          <button onclick="restoreCurrentNote()" class="px-3 py-1 rounded-full t-accent-bg text-[12px] font-semibold">Restore</button>
+          <button onclick="deleteForeverCurrentNote()" class="px-3 py-1 rounded-full bg-red-500 text-white text-[12px] font-semibold">Delete Forever</button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="editor-empty" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center">
+        <div class="w-16 h-16 rounded-3xl t-surface flex items-center justify-center mb-4 t-accent-text">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+        </div>
+        <p class="text-[18px] font-bold">Start a fresh note</p>
+        <p class="text-[14px] t-muted mt-1 max-w-xs">Write clean text notes, organize your daily To-Do list, and copy or export anytime.</p>
+        <button onclick="createNewNote()" class="mt-5 px-6 py-2.5 rounded-full t-accent-bg font-semibold text-[14px] shadow-sm hover:opacity-95 transition-opacity">Create Note</button>
+      </div>
+
+      <!-- Locked Note Screen (Private 4-Digit PIN) -->
+      <div id="locked-note-view" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center">
+        <div class="w-16 h-16 rounded-3xl t-accent-soft flex items-center justify-center mb-4 t-accent-text">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+          </svg>
+        </div>
+        <h3 id="locked-note-title" class="text-[19px] font-bold tracking-tight">Private Note</h3>
+        <p class="text-[13.5px] t-muted mt-1 max-w-xs">This note is locked with your 4-digit PIN.</p>
+        <button onclick="openPinModal('unlock')" class="mt-5 px-6 py-2.5 rounded-full t-accent-bg font-semibold text-[14px] shadow-sm hover:opacity-95 active:scale-95 transition-all">
+          Unlock with PIN
+        </button>
+      </div>
+
+      <!-- Serene Centered Writing & To-Do Canvas -->
+      <div id="editor-scroll" class="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-7">
+        <div class="max-w-[720px] mx-auto pb-16">
+
+          <!-- Meta Date + View Switcher (All | TXT | To-Do) -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span id="editor-date" class="text-[12px] t-muted font-medium"></span>
+
+            <div id="view-filter-bar" class="inline-flex items-center p-1 rounded-full t-surface text-[12px] font-semibold">
+              <button onclick="setEditorView('all')" data-view="all" class="view-tab px-3 py-1 rounded-full transition-all">All</button>
+              <button onclick="setEditorView('text')" data-view="text" class="view-tab px-3 py-1 rounded-full transition-all">TXT</button>
+              <button onclick="setEditorView('todo')" data-view="todo" class="view-tab px-3 py-1 rounded-full transition-all">To-Do</button>
+            </div>
+          </div>
+
+          <!-- Note Title -->
+          <input id="editor-title" type="text" oninput="updateNoteTitle(this.value)" placeholder="Note Title..." class="w-full bg-transparent text-[26px] sm:text-[30px] font-bold tracking-tight outline-none placeholder:opacity-35 mb-4" />
+
+          <!-- ==================== FEATURE 1: CLEAN TEXT (TXT) SECTION ==================== -->
+          <section id="section-text" class="mb-7">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-[11.5px] font-bold uppercase tracking-wider t-muted">Text Note (TXT)</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <!-- Voice-to-Text Dictation (EN / বাংলা) -->
+                <div class="inline-flex items-center rounded-full t-surface p-0.5">
+                  <button id="voice-body-btn" onclick="toggleVoiceDictation('body')" class="px-2.5 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1 active:scale-95 transition-all" title="Voice-to-Text Dictation">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+                    <span id="voice-body-label">Voice</span>
+                  </button>
+                  <button id="voice-lang-btn" onclick="toggleVoiceLang()" class="px-2 py-1 rounded-full text-[11px] font-bold t-muted t-hover transition-colors" title="Switch Voice Language (English / বাংলা)">EN</button>
+                </div>
+
+                <button onclick="copyTextOnly(this)" class="px-2.5 py-1 rounded-full t-surface t-hover text-[12px] font-semibold t-accent-text flex items-center gap-1 active:scale-95 transition-all" title="Copy Text Only">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25"/></svg>
+                  <span class="copy-label">Copy TXT</span>
+                </button>
+                <button onclick="exportTxtFile()" class="px-2.5 py-1 rounded-full t-surface t-hover text-[12px] font-semibold t-muted flex items-center gap-1 active:scale-95 transition-all" title="Download .txt file">
+                  <span>Save .txt</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea id="editor-body" oninput="updateNoteBody(this.value)" placeholder="Write or tap Voice to speak your notes, drafts, or copyable text..." class="w-full bg-transparent editor-text-size leading-[1.7] outline-none resize-none placeholder:opacity-35 min-h-[140px] rounded-2xl p-3.5 border t-border t-surface focus:ring-2 focus:ring-amber-400/35 transition-all"></textarea>
+
+            <!-- Compact Text Utilities & Live Character Counter -->
+            <div id="text-utils-bar" class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] t-muted">
+              <span id="char-word-counter" class="font-medium tabular-nums">0 chars · 0 words</span>
+              <div class="flex items-center gap-1">
+                <button onclick="document.getElementById('import-txt-input').click()" class="px-2.5 py-1 rounded-full t-surface t-hover font-medium transition-colors" title="Import .txt file as new note">Import .txt</button>
+                <button onclick="transformText('clean')" class="px-2.5 py-1 rounded-full t-surface t-hover font-medium transition-colors" title="Remove extra blank lines & spaces">Clean</button>
+                <button onclick="transformText('case')" class="px-2.5 py-1 rounded-full t-surface t-hover font-medium transition-colors" title="Cycle UPPER / Title / lower case">Aa Case</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== FEATURE 2: INTERACTIVE TO-DO LIST SECTION ==================== -->
+          <section id="section-todo" class="pt-5 border-t t-border">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-[11.5px] font-bold uppercase tracking-wider t-muted">To-Do Checklist</span>
+                <span id="checklist-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold t-accent-soft t-accent-text"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="copyChecklistOnly(this)" class="px-2.5 py-1 rounded-full t-surface t-hover text-[12px] font-semibold t-accent-text active:scale-95 transition-all">
+                  <span class="copy-label">Copy List</span>
+                </button>
+                <button id="clear-completed-btn" onclick="clearCompletedTasks()" class="hidden px-2.5 py-1 rounded-full t-surface t-hover text-[12px] font-semibold t-muted active:scale-95 transition-all">
+                  Clear Done
+                </button>
+              </div>
+            </div>
+
+            <!-- Slim Progress Bar -->
+            <div id="checklist-progress-wrap" class="hidden w-full h-1.5 rounded-full t-surface overflow-hidden mb-3.5">
+              <div id="checklist-progress-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--app-accent);"></div>
+            </div>
+
+            <!-- Friendly Inline Add Task Row -->
+            <div id="add-task-row" class="mb-3 flex items-center gap-2 px-3 py-2.5 rounded-2xl t-surface border t-border">
+              <button onclick="addTask()" class="w-6 h-6 rounded-full t-accent-bg flex items-center justify-center shrink-0 active:scale-90 transition-transform" title="Add To-Do" aria-label="Add To-Do">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+              </button>
+              <input id="new-task-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addTask();}" placeholder="Add a new to-do task..." class="flex-1 bg-transparent text-[15px] outline-none placeholder:opacity-55 min-w-0" />
+              <button id="voice-task-btn" onclick="toggleVoiceDictation('task')" class="w-8 h-8 rounded-full t-hover flex items-center justify-center t-muted shrink-0 active:scale-90 transition-all" title="Speak a To-Do Task" aria-label="Speak To-Do">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+              </button>
+              <button onclick="addTask()" class="px-3.5 py-1.5 rounded-full t-accent-bg text-[12.5px] font-semibold active:scale-95 transition-all shrink-0">Add</button>
+            </div>
+
+            <!-- Checklist Items -->
+            <div id="checklist-items" class="space-y-2"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Desktop Subtle Bottom Status Bar -->
+      <div id="desktop-utility-bar" class="hidden md:flex h-10 px-6 border-t t-border items-center justify-between text-[12px] t-muted shrink-0">
+        <div class="flex items-center gap-3">
+          <span id="editor-summary">0 words</span>
+          <span>·</span>
+          <span id="save-status" class="text-emerald-500 font-medium">Saved locally</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="insertSnippet('bullet')" class="px-2 py-0.5 rounded-md t-hover">• Bullet</button>
+          <button onclick="insertSnippet('date')" class="px-2 py-0.5 rounded-md t-hover">📅 Date</button>
+          <button onclick="insertSnippet('divider')" class="px-2 py-0.5 rounded-md t-hover">— Line</button>
+        </div>
+      </div>
+
+      <!-- Mobile Thumb-Friendly Bottom Action Bar (4 Must-Have Shortcuts) -->
+      <div id="mobile-editor-bar" class="md:hidden border-t t-border t-card px-2 pt-2 pb-safe grid grid-cols-4 gap-1 shrink-0">
+        <button onclick="focusNewTask()" class="py-1.5 rounded-xl t-hover flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+          <svg class="w-5 h-5 t-accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[11px] font-semibold">+ To-Do</span>
+        </button>
+        <button onclick="copyAsPlainText(this)" class="py-1.5 rounded-xl t-hover flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+          <svg class="w-5 h-5 t-accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+          <span class="copy-label text-[11px] font-semibold">Copy</span>
+        </button>
+        <button onclick="exportTxtFile()" class="py-1.5 rounded-xl t-hover flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+          <svg class="w-5 h-5 t-accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m.75 12l3 3m0 0l3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+          <span class="text-[11px] font-semibold">Save .TXT</span>
+        </button>
+        <button onclick="openFocusModal()" class="py-1.5 rounded-xl t-hover flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+          <svg class="w-5 h-5 t-accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[11px] font-semibold">Focus</span>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== CUSTOM THEME STUDIO MODAL ==================== -->
+  <div id="theme-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-md p-0 sm:p-4">
+    <div class="animate-modal t-card w-full sm:max-w-md max-h-[88vh] rounded-t-[28px] sm:rounded-[28px] shadow-2xl border t-border flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b t-border flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-[17px] font-bold tracking-tight">Custom Theme Studio</h3>
+          <p class="text-[12px] t-muted">Personalize colors, font & size</p>
+        </div>
+        <button onclick="closeThemeModal()" class="w-8 h-8 rounded-full t-surface flex items-center justify-center t-muted">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5">
+        <!-- Curated Presets -->
+        <div>
+          <label class="block text-[11.5px] font-bold uppercase tracking-wider t-muted mb-2.5">Curated Presets</label>
+          <div id="theme-presets-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Custom Color Pickers -->
+        <div class="p-3.5 rounded-2xl t-surface border t-border space-y-3">
+          <div class="text-[11.5px] font-bold uppercase tracking-wider t-muted">Custom Colors</div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <label class="flex flex-col items-center gap-1.5 p-2 rounded-xl t-card border t-border cursor-pointer">
+              <input id="custom-accent" type="color" oninput="updateCustomColor('accent', this.value)" class="w-8 h-8 rounded-full border-0 bg-transparent cursor-pointer" />
+              <span class="text-[11px] font-semibold t-muted">Accent</span>
+            </label>
+            <label class="flex flex-col items-center gap-1.5 p-2 rounded-xl t-card border t-border cursor-pointer">
+              <input id="custom-bg" type="color" oninput="updateCustomColor('bg', this.value)" class="w-8 h-8 rounded-full border-0 bg-transparent cursor-pointer" />
+              <span class="text-[11px] font-semibold t-muted">Background</span>
+            </label>
+            <label class="flex flex-col items-center gap-1.5 p-2 rounded-xl t-card border t-border cursor-pointer">
+              <input id="custom-sidebar" type="color" oninput="updateCustomColor('sidebar', this.value)" class="w-8 h-8 rounded-full border-0 bg-transparent cursor-pointer" />
+              <span class="text-[11px] font-semibold t-muted">Sidebar</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Font Style & Size -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11.5px] font-bold uppercase tracking-wider t-muted mb-2">Font Style</label>
+            <div class="flex flex-col gap-1.5">
+              <button onclick="setCustomFont('sans')" data-font="sans" class="font-opt-btn py-2 px-3 rounded-xl text-[13px] font-semibold text-left transition-all">Clean Sans</button>
+              <button onclick="setCustomFont('serif')" data-font="serif" class="font-opt-btn py-2 px-3 rounded-xl text-[13px] font-serif font-semibold text-left transition-all">Editorial Serif</button>
+              <button onclick="setCustomFont('mono')" data-font="mono" class="font-opt-btn py-2 px-3 rounded-xl text-[13px] font-mono font-semibold text-left transition-all">Code Mono</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11.5px] font-bold uppercase tracking-wider t-muted mb-2">Text Size</label>
+            <div class="flex flex-col gap-1.5">
+              <button onclick="setCustomSize(14)" data-size="14" class="size-opt-btn py-2 px-3 rounded-xl text-[13px] font-semibold text-left transition-all">Compact (14px)</button>
+              <button onclick="setCustomSize(16)" data-size="16" class="size-opt-btn py-2 px-3 rounded-xl text-[13px] font-semibold text-left transition-all">Normal (16px)</button>
+              <button onclick="setCustomSize(18)" data-size="18" class="size-opt-btn py-2 px-3 rounded-xl text-[13px] font-semibold text-left transition-all">Large (18px)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 pb-safe border-t t-border flex items-center gap-2 shrink-0">
+        <button onclick="resetCustomTheme()" class="px-4 h-11 rounded-full t-surface font-semibold text-[13px]">Reset</button>
+        <button onclick="closeThemeModal()" class="flex-1 h-11 rounded-full t-accent-bg font-semibold text-[14px]">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FOCUS TIMER & AMBIENT SOUND MODAL ==================== -->
+  <div id="focus-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-md p-0 sm:p-4">
+    <div class="animate-modal t-card w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[28px] shadow-2xl border t-border p-6 pb-safe text-center">
+      <div class="flex items-center justify-between mb-3">
+        <span id="focus-session-label" class="text-[12px] font-bold uppercase tracking-wider t-accent-text">Focus Session</span>
+        <button onclick="closeFocusModal()" class="w-8 h-8 rounded-full t-surface flex items-center justify-center t-muted">✕</button>
+      </div>
+
+      <!-- Circular SVG Progress Ring -->
+      <div class="relative w-48 h-48 mx-auto my-3 flex items-center justify-center">
+        <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
+          <circle cx="90" cy="90" r="80" fill="none" stroke="currentColor" stroke-width="8" class="opacity-10" />
+          <circle id="timer-ring" cx="90" cy="90" r="80" fill="none" stroke="var(--app-accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="502.65" stroke-dashoffset="0" class="transition-all duration-500" />
+        </svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <span id="timer-display" class="text-[42px] font-bold tracking-tight tabular-nums">25:00</span>
+          <span id="timer-status-text" class="text-[12px] t-muted font-medium">Ready to focus</span>
+        </div>
+      </div>
+
+      <!-- Presets -->
+      <div class="flex items-center justify-center gap-2 mb-5">
+        <button onclick="setTimerPreset(25, 'Focus Session')" data-preset="25" class="preset-btn px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors">25m Focus</button>
+        <button onclick="setTimerPreset(15, 'Quick Sprint')" data-preset="15" class="preset-btn px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors">15m Sprint</button>
+        <button onclick="setTimerPreset(5, 'Short Break')" data-preset="5" class="preset-btn px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors">5m Break</button>
+      </div>
+
+      <!-- Offline Ambient Focus Sounds (Web Audio API) -->
+      <div class="mb-6 p-3 rounded-2xl t-surface border t-border">
+        <div class="text-[11px] font-bold uppercase tracking-wider t-muted mb-2">Ambient Sound (Offline)</div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button onclick="setAmbientSound('off')" data-sound="off" class="sound-opt-btn py-1.5 rounded-xl text-[12px] font-semibold transition-all">Off</button>
+          <button onclick="setAmbientSound('rain')" data-sound="rain" class="sound-opt-btn py-1.5 rounded-xl text-[12px] font-semibold transition-all">🌧️ Rain</button>
+          <button onclick="setAmbientSound('brown')" data-sound="brown" class="sound-opt-btn py-1.5 rounded-xl text-[12px] font-semibold transition-all">🌊 Deep</button>
+          <button onclick="setAmbientSound('hum')" data-sound="hum" class="sound-opt-btn py-1.5 rounded-xl text-[12px] font-semibold transition-all">☕ Cafe</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-3">
+        <button onclick="resetTimer()" class="h-12 px-5 rounded-full t-surface font-semibold text-[14px]">Reset</button>
+        <button id="timer-toggle-btn" onclick="toggleTimer()" class="flex-1 h-12 rounded-full t-accent-bg font-semibold text-[15px] shadow-md active:scale-95 transition-all">Start Focus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHARE AS SOCIAL MEDIA IMAGE STUDIO ==================== -->
+  <div id="share-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+    <div class="animate-modal t-card w-full sm:max-w-3xl max-h-[92vh] rounded-t-[28px] sm:rounded-[28px] shadow-2xl border t-border flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b t-border flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-[17px] font-bold tracking-tight">Share as Image</h3>
+          <p class="text-[12px] t-muted">Export a crisp 2x PNG card for social media</p>
+        </div>
+        <button onclick="closeShareStudio()" class="w-8 h-8 rounded-full t-surface flex items-center justify-center t-muted">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <!-- Canvas Preview -->
+        <div class="md:col-span-7 flex items-center justify-center p-4 rounded-2xl t-surface border t-border min-h-[280px]">
+          <canvas id="share-canvas" class="max-w-full max-h-[420px] rounded-2xl shadow-xl object-contain"></canvas>
+        </div>
+
+        <!-- Studio Controls -->
+        <div class="md:col-span-5 space-y-4">
+          <div>
+            <label class="block text-[11.5px] font-bold uppercase tracking-wider t-muted mb-2">Aspect Ratio</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setShareRatio('square')" data-ratio="square" class="ratio-btn py-2 rounded-xl text-[12.5px] font-semibold transition-all">1:1 Post</button>
+              <button onclick="setShareRatio('story')" data-ratio="story" class="ratio-btn py-2 rounded-xl text-[12.5px] font-semibold transition-all">9:16 Story</button>
+              <button onclick="setShareRatio('wide')" data-ratio="wide" class="ratio-btn py-2 rounded-xl text-[12.5px] font-semibold transition-all">16:9 Card</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11.5px] font-bold uppercase tracking-wider t-muted mb-2">Card Theme</label>
+            <div id="share-themes-grid" class="grid grid-cols-6 gap-2"></div>
+          </div>
+
+          <div>
+            <label class="block text-[11.5px] font-bold uppercase tracking-wider t-muted mb-1.5">Your @Handle</label>
+            <input id="share-handle" type="text" oninput="renderShareCanvas()" placeholder="@yourname" class="w-full h-10 px-3.5 rounded-xl t-surface border t-border text-[13.5px] outline-none" />
+          </div>
+
+          <div class="space-y-2.5 pt-1">
+            <label class="flex items-center justify-between text-[13.5px] cursor-pointer">
+              <span>Include To-Do List</span>
+              <input id="share-opt-tasks" type="checkbox" checked onchange="renderShareCanvas()" class="ios-switch" />
+            </label>
+            <label class="flex items-center justify-between text-[13.5px] cursor-pointer">
+              <span>Show Date</span>
+              <input id="share-opt-date" type="checkbox" checked onchange="renderShareCanvas()" class="ios-switch" />
+            </label>
+            <label class="flex items-center justify-between text-[13.5px] cursor-pointer">
+              <span>Show FocusNotes Badge</span>
+              <input id="share-opt-brand" type="checkbox" checked onchange="renderShareCanvas()" class="ios-switch" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 pb-safe border-t t-border flex flex-wrap items-center gap-2 shrink-0">
+        <button onclick="nativeShareImage()" class="flex-1 h-11 px-4 rounded-full t-accent-bg font-semibold text-[14px] flex items-center justify-center gap-2 active:scale-95 transition-all">
+          <span>Share Image</span>
+        </button>
+        <button onclick="downloadShareImage()" class="h-11 px-5 rounded-full t-surface font-semibold text-[13.5px] active:scale-95 transition-all">Download PNG</button>
+        <button onclick="copyShareImage()" class="h-11 px-4 rounded-full t-surface font-semibold text-[13.5px] active:scale-95 transition-all">Copy Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INSTALL PWA MODAL ==================== -->
+  <div id="install-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-md p-0 sm:p-4">
+    <div class="animate-modal t-card w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[28px] shadow-2xl border t-border p-6 pb-safe">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-[17px] font-bold tracking-tight">Install FocusNotes App</h3>
+        <button onclick="closeInstallModal()" class="w-8 h-8 rounded-full t-surface flex items-center justify-center t-muted">✕</button>
+      </div>
+      <p class="text-[13.5px] t-muted leading-relaxed mb-4">Install FocusNotes directly to your phone's home screen for full-screen, offline access—no app store required.</p>
+
+      <div class="space-y-3 text-[13px] mb-5">
+        <div class="p-3.5 rounded-2xl t-surface border t-border">
+          <div class="font-bold mb-1">📱 Android (Chrome / Edge)</div>
+          <p class="t-muted">Tap the browser menu <strong>⋮</strong> → <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl t-surface border t-border">
+          <div class="font-bold mb-1">🍎 iPhone / iPad (Safari)</div>
+          <p class="t-muted">Tap the <strong>Share</strong> icon → scroll down and tap <strong>Add to Home Screen</strong>.</p>
+        </div>
+      </div>
+
+      <button onclick="closeInstallModal()" class="w-full h-11 rounded-full t-accent-bg font-semibold text-[14px]">Got It</button>
+    </div>
+  </div>
+
+  <!-- ==================== GITHUB PAGES FULL .ZIP UPLOAD KIT MODAL ==================== -->
+  <div id="github-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+    <div class="animate-modal t-card w-full sm:max-w-md max-h-[88vh] rounded-t-[28px] sm:rounded-[28px] shadow-2xl border t-border flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b t-border flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-[17px] font-bold tracking-tight">GitHub Pages Full .ZIP Kit</h3>
+          <p class="text-[12px] t-muted">All 6 PWA files ready to upload</p>
+        </div>
+        <button onclick="closeGitHubModal()" class="w-8 h-8 rounded-full t-surface flex items-center justify-center t-muted">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <button onclick="downloadFullGitHubZip()" class="w-full py-3.5 px-4 rounded-2xl t-accent-bg font-bold text-[14.5px] shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all">
+          <span>📦 Download focusnotes-github-pwa.zip</span>
+        </button>
+
+        <div class="p-3.5 rounded-2xl t-surface border t-border text-[12.5px] space-y-1.5">
+          <div class="font-bold">Included in ZIP (6 files):</div>
+          <div class="t-muted font-mono text-[11.5px] leading-relaxed">
+            • index.html (Complete App)<br/>
+            • manifest.json (PWA Manifest)<br/>
+            • sw.js (Offline Service Worker)<br/>
+            • icon-192.png & icon-512.png<br/>
+            • README.md (Setup Guide)
+          </div>
+        </div>
+
+        <div class="text-[12.5px] t-muted space-y-1.5 leading-relaxed">
+          <div class="font-bold t-text">Quick Deploy Steps:</div>
+          <p>1. Unzip <strong>focusnotes-github-pwa.zip</strong>.</p>
+          <p>2. Upload all 6 files to a Public GitHub Repository.</p>
+          <p>3. Go to <strong>Settings → Pages → Branch: main → / (root) → Save</strong>.</p>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 pb-safe border-t t-border shrink-0">
+        <button onclick="closeGitHubModal()" class="w-full h-11 rounded-full t-surface font-semibold text-[14px]">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PRIVATE NOTE 4-DIGIT PIN MODAL ==================== -->
+  <div id="pin-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-md p-0 sm:p-4">
+    <div class="animate-modal t-card w-full sm:max-w-xs rounded-t-[28px] sm:rounded-[28px] shadow-2xl border t-border p-6 pb-safe text-center">
+      <div class="w-12 h-12 rounded-2xl t-accent-soft t-accent-text flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+      </div>
+      <h3 id="pin-modal-title" class="text-[17px] font-bold tracking-tight">Enter 4-Digit PIN</h3>
+      <p id="pin-modal-sub" class="text-[12.5px] t-muted mt-1 mb-4">Protect your private notes locally</p>
+
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" onkeydown="if(event.key==='Enter'){submitPinModal();}" placeholder="••••" class="w-full text-center tracking-[0.65em] text-[24px] font-bold py-3 rounded-2xl t-surface border t-border outline-none focus:ring-2 focus:ring-amber-400/50 mb-4" />
+
+      <div class="flex items-center gap-2">
+        <button onclick="closePinModal()" class="flex-1 h-11 rounded-full t-surface font-semibold text-[13.5px]">Cancel</button>
+        <button onclick="submitPinModal()" class="flex-1 h-11 rounded-full t-accent-bg font-semibold text-[14px]">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION (WITH OPTIONAL UNDO) ==================== -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden items-center gap-3 px-4 py-2.5 rounded-full bg-[#1D1D1F] text-white text-[13px] font-medium shadow-2xl border border-white/10">
+    <span id="toast-msg"></span>
+    <button id="toast-undo-btn" onclick="triggerToastUndo()" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[12px] font-bold">Undo</button>
+  </div>
+
+  <script>
+    /* ==================== STORAGE KEYS & INITIAL STATE ==================== */
+    const STORAGE_KEY = 'focusnotes_v3_notes';
+    const CUSTOM_THEME_KEY = 'focusnotes_v4_custom_theme';
+    const PIN_STORAGE_KEY = 'focusnotes_v4_pin';
+
+    const CATEGORIES = [
+      { id: 'all', label: 'All' },
+      { id: 'daily', label: '☀️ Daily' },
+      { id: 'personal', label: '🌿 Personal' },
+      { id: 'work', label: '💼 Work' },
+      { id: 'ideas', label: '💡 Ideas' },
+      { id: 'trash', label: '🗑️ Trash' }
+    ];
+
+    const THEME_PRESETS = [
+      { id: 'apple-warm', name: 'Apple Warm', bg: '#FAF9F6', sidebar: '#F2F0EB', card: '#FFFFFF', accent: '#D98A00', dark: false },
+      { id: 'pure-sky', name: 'Pure Sky', bg: '#F7FAFC', sidebar: '#EDF2F7', card: '#FFFFFF', accent: '#007AFF', dark: false },
+      { id: 'calm-sage', name: 'Calm Sage', bg: '#F4F7F4', sidebar: '#E8EFE8', card: '#FFFFFF', accent: '#2F855A', dark: false },
+      { id: 'rose-paper', name: 'Rose Paper', bg: '#FDF8F8', sidebar: '#F6EBEB', card: '#FFFFFF', accent: '#D53F8C', dark: false },
+      { id: 'midnight-gold', name: 'Midnight Gold', bg: '#161618', sidebar: '#1E1E21', card: '#242428', accent: '#F5A623', dark: true },
+      { id: 'ocean-dark', name: 'Ocean Dark', bg: '#0F172A', sidebar: '#152036', card: '#1E293B', accent: '#38BDF8', dark: true },
+      { id: 'forest-dark', name: 'Forest Dark', bg: '#111916', sidebar: '#17231E', card: '#1E2D27', accent: '#34D399', dark: true },
+      { id: 'oled-mono', name: 'OLED Mono', bg: '#000000', sidebar: '#0D0D0F', card: '#161618', accent: '#A855F7', dark: true }
+    ];
+
+    const SHARE_THEMES = [
+      { id: 'warm', bg1: '#FFFDF7', bg2: '#F6EFE0', card: '#FFFFFF', text: '#1D1D1F', muted: '#6E6E73', accent: '#D98A00' },
+      { id: 'sunset', bg1: '#FFEDD5', bg2: '#FECDD3', card: '#FFFFFF', text: '#1F2937', muted: '#6B7280', accent: '#EA580C' },
+      { id: 'sky', bg1: '#E0F2FE', bg2: '#DBEAFE', card: '#FFFFFF', text: '#0F172A', muted: '#64748B', accent: '#0284C7' },
+      { id: 'sage', bg1: '#ECFDF5', bg2: '#D1FAE5', card: '#FFFFFF', text: '#064E3B', muted: '#4B5563', accent: '#059669' },
+      { id: 'midnight', bg1: '#1E1B4B', bg2: '#0F172A', card: '#1E293B', text: '#F8FAFC', muted: '#94A3B8', accent: '#F59E0B' },
+      { id: 'obsidian', bg1: '#18181B', bg2: '#09090B', card: '#27272A', text: '#FAFAFA', muted: '#A1A1AA', accent: '#A855F7' }
+    ];
+
+    let state = {
+      notes: [],
+      activeNoteId: null,
+      category: 'all',
+      search: '',
+      editorView: 'all' // 'all' | 'text' | 'todo'
+    };
+
+    let customTheme = {
+      presetId: 'apple-warm',
+      bg: '#FAF9F6',
+      sidebar: '#F2F0EB',
+      card: '#FFFFFF',
+      accent: '#D98A00',
+      dark: false,
+      font: 'sans',
+      size: 16
+    };
+
+    let timer = {
+      totalSeconds: 25 * 60,
+      remaining: 25 * 60,
+      running: false,
+      label: 'Focus Session',
+      intervalId: null
+    };
+
+    let shareConfig = { ratio: 'square', themeId: 'warm' };
+    let toastTimeout = null;
+    let toastUndoAction = null;
+    let deferredPrompt = null;
+    let pristineDocClone = null;
+
+    // Voice, Lock & Ambient Sound state
+    let voiceLang = 'en-US';
+    let activeRecognition = null;
+    let voiceTarget = null;
+    let textCaseStep = 0;
+    const unlockedNoteIds = new Set();
+    let pinModalMode = 'unlock';
+    let ambientSoundType = 'off';
+    let ambientAudioCtx = null;
+    let ambientNodes = [];
+
+    /* ==================== INITIALIZATION ==================== */
+    function createStarterNotes() {
+      const now = Date.now();
+      return [
+        {
+          id: uid(),
+          title: 'Welcome to FocusNotes ✨',
+          category: 'daily',
+          pinned: true,
+          trashed: false,
+          locked: false,
+          createdAt: now - 3600000,
+          updatedAt: now,
+          content: 'Your calm, mobile-friendly space for daily notes, To-Do lists, and quick copyable text.\n\nTry tapping the Copy button, switching themes (🎨), speaking with Voice (EN / বাংলা), or sharing this note as an image!',
+          checklist: [
+            { id: uid(), text: 'Try the 1-tap Copy button above', done: false, priority: 'high' },
+            { id: uid(), text: 'Customize your favorite theme (🎨)', done: false, priority: 'normal' },
+            { id: 't3', text: 'Start a 25m Focus Session with Rain sound', done: true, priority: 'normal' }
+          ]
+        },
+        {
+          id: uid(),
+          title: 'Quick Copy Snippets (TXT)',
+          category: 'personal',
+          pinned: false,
+          trashed: false,
+          locked: false,
+          createdAt: now - 7200000,
+          updatedAt: now - 1800000,
+          content: 'Save frequently used messages, addresses, links, or captions here.\nTap "Copy TXT" anytime to copy instantly, or "Save .txt" to export.',
+          checklist: []
+        }
+      ];
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) state.notes = parsed;
+        }
+      } catch {}
+      if (!state.notes.length) {
+        state.notes = createStarterNotes();
+        saveState();
+      }
+      const firstVisible = state.notes.find(n => !n.trashed) || state.notes[0];
+      state.activeNoteId = firstVisible ? firstVisible.id : null;
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes)); } catch {}
+      const status = document.getElementById('save-status');
+      if (status) {
+        status.textContent = 'Saved ✓';
+        clearTimeout(status._t);
+        status._t = setTimeout(() => { status.textContent = 'Saved locally'; }, 1200);
+      }
+    }
+
+    function uid() {
+      return 'n_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function getActiveNote() {
+      return state.notes.find(n => n.id === state.activeNoteId) || null;
+    }
+
+    /* ==================== CUSTOM THEME ENGINE ==================== */
+    function isHexDark(hex) {
+      const c = hex.replace('#', '');
+      if (c.length !== 6) return false;
+      const r = parseInt(c.substr(0, 2), 16);
+      const g = parseInt(c.substr(2, 2), 16);
+      const b = parseInt(c.substr(4, 2), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 < 135;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const c = hex.replace('#', '');
+      const r = parseInt(c.substr(0, 2), 16) || 217;
+      const g = parseInt(c.substr(2, 2), 16) || 138;
+      const b = parseInt(c.substr(4, 2), 16) || 0;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function loadCustomTheme() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_THEME_KEY);
+        if (raw) customTheme = { ...customTheme, ...JSON.parse(raw) };
+      } catch {}
+      applyCustomTheme();
+    }
+
+    function applyCustomTheme() {
+      const root = document.documentElement;
+      const dark = isHexDark(customTheme.bg);
+      customTheme.dark = dark;
+
+      root.style.setProperty('--app-bg', customTheme.bg);
+      root.style.setProperty('--app-sidebar', customTheme.sidebar);
+      root.style.setProperty('--app-card', customTheme.card || (dark ? '#222226' : '#FFFFFF'));
+      root.style.setProperty('--app-surface', dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.045)');
+      root.style.setProperty('--app-hover', dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.065)');
+      root.style.setProperty('--app-text', dark ? '#F5F5F7' : '#1D1D1F');
+      root.style.setProperty('--app-muted', dark ? '#A1A1A6' : '#6E6E73');
+      root.style.setProperty('--app-border', dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)');
+      root.style.setProperty('--app-accent', customTheme.accent);
+      root.style.setProperty('--app-accent-soft', hexToRgba(customTheme.accent, dark ? 0.22 : 0.13));
+      root.style.setProperty('--app-accent-border', hexToRgba(customTheme.accent, 0.4));
+      root.style.setProperty('--app-accent-contrast', isHexDark(customTheme.accent) ? '#FFFFFF' : '#1D1D1F');
+
+      const fonts = {
+        sans: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif',
+        serif: 'Georgia, "Times New Roman", Cambria, serif',
+        mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+      };
+      root.style.setProperty('--app-font', fonts[customTheme.font] || fonts.sans);
+      root.style.setProperty('--app-editor-size', (customTheme.size || 16) + 'px');
+
+      const meta = document.getElementById('meta-theme-color');
+      if (meta) meta.setAttribute('content', customTheme.bg);
+
+      try { localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify(customTheme)); } catch {}
+      renderThemeModalControls();
+    }
+
+    function openThemeModal() {
+      renderThemeModalControls();
+      const m = document.getElementById('theme-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeThemeModal() {
+      const m = document.getElementById('theme-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function renderThemeModalControls() {
+      const grid = document.getElementById('theme-presets-grid');
+      if (grid) {
+        grid.innerHTML = THEME_PRESETS.map(p => {
+          const active = customTheme.presetId === p.id;
+          return `
+            <button onclick="applyThemePreset('${p.id}')" class="flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all ${active ? 't-accent-border t-accent-soft' : 't-surface t-border'}">
+              <span class="w-7 h-7 rounded-full shrink-0 border border-black/10 flex items-center justify-center" style="background:${p.bg}">
+                <span class="w-3 h-3 rounded-full" style="background:${p.accent}"></span>
+              </span>
+              <span class="text-[12.5px] font-semibold truncate">${p.name}</span>
+            </button>
+          `;
+        }).join('');
+      }
+      const acc = document.getElementById('custom-accent');
+      const bg = document.getElementById('custom-bg');
+      const sb = document.getElementById('custom-sidebar');
+      if (acc) acc.value = customTheme.accent;
+      if (bg) bg.value = customTheme.bg;
+      if (sb) sb.value = customTheme.sidebar;
+
+      document.querySelectorAll('.font-opt-btn').forEach(btn => {
+        const isAct = btn.dataset.font === customTheme.font;
+        btn.className = `font-opt-btn py-2 px-3 rounded-xl text-[13px] font-semibold text-left transition-all ${btn.dataset.font === 'serif' ? 'font-serif' : btn.dataset.font === 'mono' ? 'font-mono' : ''} ${isAct ? 't-accent-bg' : 't-surface t-muted'}`;
+      });
+      document.querySelectorAll('.size-opt-btn').forEach(btn => {
+        const isAct = Number(btn.dataset.size) === Number(customTheme.size);
+        btn.className = `size-opt-btn py-2 px-3 rounded-xl text-[13px] font-semibold text-left transition-all ${isAct ? 't-accent-bg' : 't-surface t-muted'}`;
+      });
+    }
+
+    function applyThemePreset(id) {
+      const p = THEME_PRESETS.find(x => x.id === id);
+      if (!p) return;
+      customTheme = { ...customTheme, presetId: p.id, bg: p.bg, sidebar: p.sidebar, card: p.card, accent: p.accent, dark: p.dark };
+      applyCustomTheme();
+      showToast(`Theme: ${p.name}`);
+    }
+
+    function updateCustomColor(key, val) {
+      customTheme.presetId = 'custom';
+      customTheme[key] = val;
+      if (key === 'bg') customTheme.card = isHexDark(val) ? '#222226' : '#FFFFFF';
+      applyCustomTheme();
+    }
+
+    function setCustomFont(font) {
+      customTheme.font = font;
+      applyCustomTheme();
+    }
+
+    function setCustomSize(size) {
+      customTheme.size = size;
+      applyCustomTheme();
+    }
+
+    function resetCustomTheme() {
+      customTheme = { presetId: 'apple-warm', bg: '#FAF9F6', sidebar: '#F2F0EB', card: '#FFFFFF', accent: '#D98A00', dark: false, font: 'sans', size: 16 };
+      applyCustomTheme();
+      showToast('Theme reset to default');
+    }
+
+    /* ==================== RENDERING: SIDEBAR & NOTES LIST ==================== */
+    function getFilteredNotes() {
+      const q = (state.search || '').trim().toLowerCase();
+      return state.notes
+        .filter(n => {
+          if (state.category === 'trash') return !!n.trashed;
+          if (n.trashed) return false;
+          if (state.category !== 'all' && n.category !== state.category) return false;
+          if (!q) return true;
+          if (n.locked && !unlockedNoteIds.has(n.id)) return (n.title || '').toLowerCase().includes(q);
+          const inTitle = (n.title || '').toLowerCase().includes(q);
+          const inBody = (n.content || '').toLowerCase().includes(q);
+          const inTasks = (n.checklist || []).some(t => (t.text || '').toLowerCase().includes(q));
+          return inTitle || inBody || inTasks;
+        })
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return (b.updatedAt || 0) - (a.updatedAt || 0);
+        });
+    }
+
+    function renderAll() {
+      renderCategoryChips();
+      renderNotesList();
+      renderEditor();
+    }
+
+    function renderCategoryChips() {
+      const wrap = document.getElementById('category-chips');
+      if (!wrap) return;
+      wrap.innerHTML = CATEGORIES.map(c => {
+        const active = state.category === c.id;
+        return `
+          <button onclick="setCategory('${c.id}')" class="px-3 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all ${
+            active ? 't-accent-bg shadow-sm' : 't-surface t-muted t-hover'
+          }">${c.label}</button>
+        `;
+      }).join('');
+    }
+
+    function renderNotesList() {
+      const list = document.getElementById('notes-list');
+      const countEl = document.getElementById('sidebar-count');
+      const notes = getFilteredNotes();
+      if (countEl) countEl.textContent = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
+
+      if (!notes.length) {
+        list.innerHTML = `
+          <div class="py-12 px-4 text-center t-muted text-[13.5px]">
+            <p class="font-semibold mb-1">${state.category === 'trash' ? 'Trash is empty' : 'No notes found'}</p>
+            <p class="text-[12px] opacity-75">${state.search ? 'Try a different search word.' : 'Tap + New to create a note.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = notes.map(n => {
+        const isActive = n.id === state.activeNoteId;
+        const isLockedHidden = !!n.locked && !unlockedNoteIds.has(n.id);
+        const tasks = n.checklist || [];
+        const done = tasks.filter(t => t.done).length;
+        const snippet = isLockedHidden
+          ? '🔒 Private note — tap to unlock'
+          : ((n.content || '').replace(/\n+/g, ' ').trim() || (tasks.length ? tasks[0].text : 'Empty note'));
+
+        return `
+          <div onclick="selectNote('${n.id}')" class="group relative cursor-pointer px-4 py-3.5 rounded-2xl border transition-all active:scale-[0.99] ${
+            isActive ? 't-accent-soft t-accent-border' : 't-card t-border t-hover'
+          }">
+            <div class="flex items-center justify-between gap-2 pr-9">
+              <h3 class="text-[15px] font-bold truncate">${n.locked ? '🔒 ' : ''}${escapeHtml(n.title || 'Untitled Note')}</h3>
+              ${n.pinned && !n.trashed ? '<span class="w-2 h-2 rounded-full shrink-0" style="background:var(--app-accent)" title="Pinned"></span>' : ''}
+            </div>
+            <p class="text-[13px] t-muted truncate mt-1">${escapeHtml(snippet)}</p>
+            <div class="flex items-center justify-between mt-2.5 text-[11.5px] t-muted">
+              <span>${formatShortDate(n.updatedAt)}</span>
+              ${!isLockedHidden && tasks.length > 0 ? `<span class="px-2 py-0.5 rounded-full t-surface font-semibold ${done === tasks.length ? 'text-emerald-500' : ''}">☑️ ${done}/${tasks.length}</span>` : ''}
+            </div>
+
+            <!-- Quick 1-Tap Copy Button on Card -->
+            ${!isLockedHidden ? `<button onclick="event.stopPropagation(); copyNoteById('${n.id}', this)" class="absolute top-3 right-3 w-8 h-8 rounded-full t-surface t-hover flex items-center justify-center t-muted active:scale-90 transition-all" title="Copy Note" aria-label="Copy Note">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+            </button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==================== RENDERING: EDITOR & CHECKLIST ==================== */
+    function renderEditor() {
+      const note = getActiveNote();
+      const emptyEl = document.getElementById('editor-empty');
+      const lockedEl = document.getElementById('locked-note-view');
+      const scrollEl = document.getElementById('editor-scroll');
+      const trashBanner = document.getElementById('trash-banner');
+
+      if (!note) {
+        emptyEl.classList.remove('hidden');
+        lockedEl.classList.add('hidden');
+        scrollEl.classList.add('hidden');
+        trashBanner.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      trashBanner.classList.toggle('hidden', !note.trashed);
+
+      const lockLbl = document.getElementById('menu-lock-label');
+      if (lockLbl) lockLbl.textContent = note.locked ? 'Remove Note Lock' : 'Lock Note (PIN)';
+
+      if (note.locked && !unlockedNoteIds.has(note.id)) {
+        lockedEl.classList.remove('hidden');
+        scrollEl.classList.add('hidden');
+        document.getElementById('locked-note-title').textContent = note.title || 'Private Note';
+        return;
+      }
+
+      lockedEl.classList.add('hidden');
+      scrollEl.classList.remove('hidden');
+
+      document.getElementById('editor-title').value = note.title || '';
+      const bodyEl = document.getElementById('editor-body');
+      bodyEl.value = note.content || '';
+      autoResize(bodyEl);
+
+      document.getElementById('editor-date').textContent = formatFullDate(note.updatedAt);
+      document.getElementById('editor-category').value = note.category || 'daily';
+      const pinLbl = document.getElementById('menu-pin-label');
+      if (pinLbl) pinLbl.textContent = note.pinned ? 'Unpin Note' : 'Pin to Top';
+
+      renderEditorViewTabs();
+      updateEditorSummary(note);
+      renderChecklist(note);
+    }
+
+    function renderEditorViewTabs() {
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const isAct = btn.dataset.view === state.editorView;
+        btn.className = `view-tab px-3 py-1 rounded-full transition-all ${isAct ? 't-card shadow-sm t-text' : 't-muted'}`;
+      });
+      const textSec = document.getElementById('section-text');
+      const todoSec = document.getElementById('section-todo');
+      if (textSec) textSec.classList.toggle('hidden', state.editorView === 'todo');
+      if (todoSec) {
+        todoSec.classList.toggle('hidden', state.editorView === 'text');
+        todoSec.classList.toggle('border-t', state.editorView === 'all');
+        todoSec.classList.toggle('pt-5', state.editorView === 'all');
+      }
+    }
+
+    function setEditorView(view) {
+      state.editorView = view;
+      renderEditorViewTabs();
+    }
+
+    function updateEditorSummary(note) {
+      const bodyText = note.content || '';
+      const bodyChars = bodyText.length;
+      const bodyWords = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0;
+      const charEl = document.getElementById('char-word-counter');
+      if (charEl) charEl.textContent = `${bodyChars} chars · ${bodyWords} words`;
+
+      const allText = ((note.title || '') + ' ' + bodyText).trim();
+      const words = allText ? allText.split(/\s+/).length : 0;
+      const tasks = note.checklist || [];
+      const done = tasks.filter(t => t.done).length;
+      const el = document.getElementById('editor-summary');
+      if (el) el.textContent = `${words} words${tasks.length ? ` · ${done}/${tasks.length} to-do` : ''}`;
+    }
+
+    function renderChecklist(note) {
+      const container = document.getElementById('checklist-items');
+      const badge = document.getElementById('checklist-badge');
+      const progWrap = document.getElementById('checklist-progress-wrap');
+      const progBar = document.getElementById('checklist-progress-bar');
+      const clearBtn = document.getElementById('clear-completed-btn');
+
+      const tasks = note.checklist || [];
+      const done = tasks.filter(t => t.done).length;
+      const total = tasks.length;
+
+      badge.classList.toggle('hidden', total === 0);
+      badge.textContent = `${done}/${total}`;
+      progWrap.classList.toggle('hidden', total === 0);
+      if (total > 0) progBar.style.width = `${Math.round((done / total) * 100)}%`;
+      clearBtn.classList.toggle('hidden', done === 0);
+
+      if (!total) {
+        container.innerHTML = `<p class="text-[13px] t-muted py-2 px-1 opacity-75">No tasks yet — add your first to-do above.</p>`;
+        return;
+      }
+
+      container.innerHTML = tasks.map(t => {
+        const prioColor = t.priority === 'high' ? '#EF4444' : t.priority === 'low' ? '#3B82F6' : 'transparent';
+        return `
+          <div class="group flex items-center gap-2.5 px-3 py-2.5 rounded-2xl t-card border t-border transition-all">
+            <button onclick="toggleTask('${t.id}')" class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
+              t.done ? 'border-transparent t-accent-bg' : 'border-current opacity-40 hover:opacity-80'
+            }" aria-label="Toggle task">
+              ${t.done ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+            </button>
+            <input type="text" value="${escapeAttr(t.text)}" oninput="editTask('${t.id}', this.value)" class="flex-1 bg-transparent text-[15px] outline-none min-w-0 ${t.done ? 'line-through opacity-45' : ''}" />
+            <button onclick="cycleTaskPriority('${t.id}')" class="w-6 h-6 rounded-full t-hover flex items-center justify-center shrink-0" title="Toggle Priority">
+              <span class="w-2.5 h-2.5 rounded-full border border-current/25" style="background:${prioColor}"></span>
+            </button>
+            <button onclick="deleteTask('${t.id}')" class="w-6 h-6 rounded-full t-hover flex items-center justify-center t-muted hover:text-red-500 text-xs shrink-0" title="Remove Task" aria-label="Remove task">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==================== NOTE & TASK CRUD ==================== */
+    function selectNote(id) {
+      state.activeNoteId = id;
+      renderAll();
+      if (window.innerWidth < 768) showMobileEditor();
+    }
+
+    function createNewNote(preset = {}) {
+      const now = Date.now();
+      const note = {
+        id: uid(),
+        title: preset.title || '',
+        category: preset.category || (state.category === 'all' || state.category === 'trash' ? 'daily' : state.category),
+        pinned: false,
+        trashed: false,
+        locked: false,
+        createdAt: now,
+        updatedAt: now,
+        content: preset.content || '',
+        checklist: preset.checklist || []
+      };
+      state.notes.unshift(note);
+      if (state.category === 'trash') state.category = 'all';
+      state.activeNoteId = note.id;
+      saveState();
+      renderAll();
+      if (window.innerWidth < 768) showMobileEditor();
+      setTimeout(() => {
+        const t = document.getElementById('editor-title');
+        if (t) t.focus();
+      }, 40);
+    }
+
+    function createFromTemplate(type) {
+      closeNewNoteMenu();
+      const today = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      if (type === 'daily') {
+        createNewNote({
+          title: `Daily Plan — ${today}`,
+          category: 'daily',
+          content: 'Top focus for today:\n',
+          checklist: [
+            { id: uid(), text: 'Most important task #1', done: false, priority: 'high' },
+            { id: uid(), text: 'Review messages & quick replies', done: false, priority: 'normal' },
+            { id: uid(), text: 'Evening wrap-up', done: false, priority: 'low' }
+          ]
+        });
+      } else if (type === 'sprint') {
+        createNewNote({
+          title: `Focus Sprint — ${today}`,
+          category: 'work',
+          content: 'Goal for this 25-minute block:\n',
+          checklist: [
+            { id: uid(), text: 'Silence phone notifications', done: false, priority: 'normal' },
+            { id: uid(), text: 'Finish main deliverable', done: false, priority: 'high' }
+          ]
+        });
+      } else if (type === 'meeting') {
+        createNewNote({
+          title: `Meeting Notes — ${today}`,
+          category: 'work',
+          content: 'Attendees:\n\nKey Points:\n• \n\nNext Steps:',
+          checklist: [{ id: uid(), text: 'Send follow-up summary', done: false, priority: 'normal' }]
+        });
+      } else {
+        createNewNote();
+      }
+    }
+
+    function updateNoteTitle(val) {
+      const note = getActiveNote();
+      if (!note) return;
+      note.title = val;
+      note.updatedAt = Date.now();
+      saveState();
+      renderNotesList();
+      updateEditorSummary(note);
+    }
+
+    function updateNoteBody(val) {
+      const note = getActiveNote();
+      if (!note) return;
+      note.content = val;
+      note.updatedAt = Date.now();
+      autoResize(document.getElementById('editor-body'));
+      saveState();
+      renderNotesList();
+      updateEditorSummary(note);
+    }
+
+    function updateNoteCategory(cat) {
+      const note = getActiveNote();
+      if (!note) return;
+      note.category = cat;
+      note.updatedAt = Date.now();
+      saveState();
+      renderNotesList();
+    }
+
+    function togglePinCurrent() {
+      const note = getActiveNote();
+      if (!note) return;
+      note.pinned = !note.pinned;
+      saveState();
+      renderAll();
+      showToast(note.pinned ? 'Pinned to top 📌' : 'Unpinned');
+    }
+
+    function duplicateCurrentNote() {
+      closeMoreMenu();
+      const note = getActiveNote();
+      if (!note) return;
+      const copy = JSON.parse(JSON.stringify(note));
+      copy.id = uid();
+      copy.title = (copy.title || 'Untitled') + ' (Copy)';
+      copy.pinned = false;
+      copy.locked = false;
+      copy.createdAt = Date.now();
+      copy.updatedAt = Date.now();
+      copy.checklist = (copy.checklist || []).map(t => ({ ...t, id: uid() }));
+      state.notes.unshift(copy);
+      state.activeNoteId = copy.id;
+      saveState();
+      renderAll();
+      showToast('Note duplicated 📑');
+    }
+
+    function trashCurrentNote() {
+      const note = getActiveNote();
+      if (!note) return;
+      if (note.trashed) { deleteForeverCurrentNote(); return; }
+      note.trashed = true;
+      note.pinned = false;
+      const trashedId = note.id;
+      const next = getFilteredNotes()[0] || null;
+      state.activeNoteId = next ? next.id : null;
+      saveState();
+      renderAll();
+      showToast('Moved to Trash', () => {
+        const target = state.notes.find(x => x.id === trashedId);
+        if (target) {
+          target.trashed = false;
+          state.activeNoteId = target.id;
+          saveState();
+          renderAll();
+        }
+      });
+    }
+
+    function restoreCurrentNote() {
+      const note = getActiveNote();
+      if (!note) return;
+      note.trashed = false;
+      state.category = 'all';
+      saveState();
+      renderAll();
+      showToast('Note restored ✓');
+    }
+
+    function deleteForeverCurrentNote() {
+      const note = getActiveNote();
+      if (!note) return;
+      state.notes = state.notes.filter(n => n.id !== note.id);
+      const next = getFilteredNotes()[0] || null;
+      state.activeNoteId = next ? next.id : null;
+      saveState();
+      renderAll();
+      showToast('Deleted permanently');
+    }
+
+    function addTask() {
+      const note = getActiveNote();
+      const input = document.getElementById('new-task-input');
+      if (!note || !input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      if (!note.checklist) note.checklist = [];
+      note.checklist.push({ id: uid(), text, done: false, priority: 'normal' });
+      note.updatedAt = Date.now();
+      input.value = '';
+      saveState();
+      renderChecklist(note);
+      renderNotesList();
+      updateEditorSummary(note);
+    }
+
+    function toggleTask(taskId) {
+      const note = getActiveNote();
+      if (!note) return;
+      const t = (note.checklist || []).find(x => x.id === taskId);
+      if (!t) return;
+      t.done = !t.done;
+      note.updatedAt = Date.now();
+      saveState();
+      renderChecklist(note);
+      renderNotesList();
+      updateEditorSummary(note);
+    }
+
+    function editTask(taskId, val) {
+      const note = getActiveNote();
+      if (!note) return;
+      const t = (note.checklist || []).find(x => x.id === taskId);
+      if (!t) return;
+      t.text = val;
+      note.updatedAt = Date.now();
+      saveState();
+    }
+
+    function cycleTaskPriority(taskId) {
+      const note = getActiveNote();
+      if (!note) return;
+      const t = (note.checklist || []).find(x => x.id === taskId);
+      if (!t) return;
+      const order = ['normal', 'high', 'low'];
+      t.priority = order[(order.indexOf(t.priority || 'normal') + 1) % order.length];
+      saveState();
+      renderChecklist(note);
+    }
+
+    function deleteTask(taskId) {
+      const note = getActiveNote();
+      if (!note) return;
+      note.checklist = (note.checklist || []).filter(x => x.id !== taskId);
+      note.updatedAt = Date.now();
+      saveState();
+      renderChecklist(note);
+      renderNotesList();
+      updateEditorSummary(note);
+    }
+
+    function clearCompletedTasks() {
+      const note = getActiveNote();
+      if (!note) return;
+      note.checklist = (note.checklist || []).filter(x => !x.done);
+      note.updatedAt = Date.now();
+      saveState();
+      renderChecklist(note);
+      renderNotesList();
+      updateEditorSummary(note);
+      showToast('Cleared completed tasks');
+    }
+
+    function focusNewTask() {
+      if (state.editorView === 'text') setEditorView('all');
+      const input = document.getElementById('new-task-input');
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => input.focus(), 120);
+      }
+    }
+
+    function insertSnippet(type) {
+      const bodyEl = document.getElementById('editor-body');
+      if (!bodyEl) return;
+      const add = type === 'bullet' ? '\n• ' : type === 'divider' ? '\n──────────\n' : `\n📅 ${new Date().toLocaleDateString()} `;
+      bodyEl.value += add;
+      updateNoteBody(bodyEl.value);
+      bodyEl.focus();
+    }
+
+    /* ==================== COPY, TXT EXPORT & TEXT UTILITIES ==================== */
+    function formatNotePlainText(note) {
+      const parts = [];
+      if (note.title) parts.push(note.title.trim());
+      if (note.content && note.content.trim()) parts.push(note.content.trim());
+      if (note.checklist && note.checklist.length) {
+        parts.push(note.checklist.map(t => `${t.done ? '[x]' : '[ ]'} ${t.text}`).join('\n'));
+      }
+      return parts.join('\n\n') || 'Empty note';
+    }
+
+    function copyStringToClipboard(str) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).catch(() => fallbackCopy(str));
+      } else {
+        fallbackCopy(str);
+      }
+    }
+
+    function fallbackCopy(str) {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    function flashCopyFeedback(btnEl, msg) {
+      showToast(msg);
+      if (!btnEl) return;
+      const lbl = btnEl.querySelector('.copy-label');
+      if (lbl) {
+        const orig = lbl.textContent;
+        lbl.textContent = 'Copied ✓';
+        setTimeout(() => { lbl.textContent = orig; }, 1300);
+      }
+    }
+
+    function copyAsPlainText(btnEl) {
+      const note = getActiveNote();
+      if (!note) return;
+      if (note.locked && !unlockedNoteIds.has(note.id)) { showToast('Unlock note first'); return; }
+      copyStringToClipboard(formatNotePlainText(note));
+      flashCopyFeedback(btnEl, 'Full note copied ✓');
+    }
+
+    function copyTextOnly(btnEl) {
+      const note = getActiveNote();
+      if (!note) return;
+      const text = (note.content || '').trim();
+      if (!text) { showToast('No text to copy'); return; }
+      copyStringToClipboard(text);
+      flashCopyFeedback(btnEl, 'Text copied ✓');
+    }
+
+    function copyChecklistOnly(btnEl) {
+      const note = getActiveNote();
+      if (!note || !(note.checklist || []).length) { showToast('No tasks to copy'); return; }
+      const text = note.checklist.map(t => `${t.done ? '☑' : '☐'} ${t.text}`).join('\n');
+      copyStringToClipboard(text);
+      flashCopyFeedback(btnEl, 'To-Do list copied ✓');
+    }
+
+    function copyNoteById(id, btnEl) {
+      const note = state.notes.find(n => n.id === id);
+      if (!note) return;
+      copyStringToClipboard(formatNotePlainText(note));
+      showToast(`Copied "${note.title || 'Untitled'}" ✓`);
+      if (btnEl) {
+        btnEl.classList.add('t-accent-bg');
+        setTimeout(() => btnEl.classList.remove('t-accent-bg'), 900);
+      }
+    }
+
+    function triggerTextDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportTxtFile() {
+      const note = getActiveNote();
+      if (!note) return;
+      if (note.locked && !unlockedNoteIds.has(note.id)) { showToast('Unlock note first'); return; }
+      const content = formatNotePlainText(note) + '\n';
+      const slug = (note.title || 'note').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'note';
+      triggerTextDownload(`${slug}.txt`, content, 'text/plain;charset=utf-8');
+      showToast(`Saved ${slug}.txt ✓`);
+    }
+
+    function exportMarkdownFile() {
+      const note = getActiveNote();
+      if (!note) return;
+      if (note.locked && !unlockedNoteIds.has(note.id)) { showToast('Unlock note first'); return; }
+      let md = `# ${note.title || 'Untitled Note'}\n\n`;
+      if (note.content) md += `${note.content.trim()}\n\n`;
+      if (note.checklist && note.checklist.length) {
+        md += `## To-Do\n` + note.checklist.map(t => `- [${t.done ? 'x' : ' '}] ${t.text}`).join('\n') + '\n';
+      }
+      const slug = (note.title || 'note').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'note';
+      triggerTextDownload(`${slug}.md`, md, 'text/markdown;charset=utf-8');
+      showToast(`Exported ${slug}.md ✓`);
+    }
+
+    function exportBackupJSON() {
+      triggerTextDownload(`focusnotes-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state.notes, null, 2), 'application/json');
+      showToast('Backup JSON downloaded ✓');
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(String(reader.result));
+          if (!Array.isArray(imported)) throw new Error('Invalid');
+          state.notes = imported;
+          state.activeNoteId = state.notes[0] ? state.notes[0].id : null;
+          saveState();
+          renderAll();
+          showToast(`Restored ${imported.length} notes ✓`);
+        } catch {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function importTxtFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '').replace(/\r\n/g, '\n');
+        const title = file.name.replace(/\.(txt|md)$/i, '') || 'Imported Note';
+        createNewNote({ title, category: 'personal', content: text.trim(), checklist: [] });
+        showToast(`Imported "${file.name}" ✓`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function transformText(mode) {
+      const note = getActiveNote();
+      const bodyEl = document.getElementById('editor-body');
+      if (!note || !bodyEl) return;
+      const val = bodyEl.value || '';
+      if (!val.trim()) { showToast('Write some text first'); return; }
+
+      let next = val;
+      if (mode === 'clean') {
+        next = val.split('\n').map(l => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        showToast('Cleaned extra spaces & blank lines ✓');
+      } else if (mode === 'case') {
+        textCaseStep = (textCaseStep + 1) % 3;
+        if (textCaseStep === 1) {
+          next = val.toUpperCase();
+          showToast('Changed to UPPERCASE');
+        } else if (textCaseStep === 2) {
+          next = val.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+          showToast('Changed to Title Case');
+        } else {
+          next = val.toLowerCase();
+          showToast('Changed to lowercase');
+        }
+      }
+      bodyEl.value = next;
+      updateNoteBody(next);
+    }
+
+    /* ==================== VOICE-TO-TEXT DICTATION (EN / বাংলা) ==================== */
+    function toggleVoiceLang() {
+      voiceLang = voiceLang === 'en-US' ? 'bn-BD' : 'en-US';
+      const btn = document.getElementById('voice-lang-btn');
+      if (btn) btn.textContent = voiceLang === 'bn-BD' ? 'বাংলা' : 'EN';
+      showToast(voiceLang === 'bn-BD' ? 'Voice language: বাংলা' : 'Voice language: English');
+      if (activeRecognition) stopVoiceDictation();
+    }
+
+    function stopVoiceDictation() {
+      try { if (activeRecognition) activeRecognition.stop(); } catch {}
+      activeRecognition = null;
+      voiceTarget = null;
+      const bodyBtn = document.getElementById('voice-body-btn');
+      const taskBtn = document.getElementById('voice-task-btn');
+      const bodyLbl = document.getElementById('voice-body-label');
+      if (bodyBtn) bodyBtn.classList.remove('mic-recording');
+      if (taskBtn) taskBtn.classList.remove('mic-recording');
+      if (bodyLbl) bodyLbl.textContent = 'Voice';
+    }
+
+    function toggleVoiceDictation(target) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Voice typing needs Chrome or Edge');
+        return;
+      }
+      if (activeRecognition && voiceTarget === target) {
+        stopVoiceDictation();
+        showToast('Voice stopped');
+        return;
+      }
+      if (activeRecognition) stopVoiceDictation();
+
+      try {
+        const rec = new SR();
+        rec.lang = voiceLang;
+        rec.interimResults = false;
+        rec.continuous = target === 'body';
+        activeRecognition = rec;
+        voiceTarget = target;
+
+        const bodyBtn = document.getElementById('voice-body-btn');
+        const taskBtn = document.getElementById('voice-task-btn');
+        const bodyLbl = document.getElementById('voice-body-label');
+        if (target === 'body' && bodyBtn) {
+          bodyBtn.classList.add('mic-recording');
+          if (bodyLbl) bodyLbl.textContent = 'Listening…';
+        }
+        if (target === 'task' && taskBtn) taskBtn.classList.add('mic-recording');
+
+        showToast(voiceLang === 'bn-BD' ? 'শুনছি… এখন কথা বলুন 🎤' : 'Listening… speak now 🎤');
+
+        rec.onresult = (event) => {
+          let spoken = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) spoken += event.results[i][0].transcript;
+          }
+          spoken = spoken.trim();
+          if (!spoken) return;
+
+          if (target === 'body') {
+            const bodyEl = document.getElementById('editor-body');
+            if (bodyEl) {
+              const sep = bodyEl.value && !bodyEl.value.endsWith(' ') && !bodyEl.value.endsWith('\n') ? ' ' : '';
+              bodyEl.value = bodyEl.value + sep + spoken;
+              updateNoteBody(bodyEl.value);
+            }
+          } else if (target === 'task') {
+            const input = document.getElementById('new-task-input');
+            if (input) {
+              input.value = spoken;
+              addTask();
+            }
+          }
+        };
+
+        rec.onerror = () => { stopVoiceDictation(); showToast('Could not hear voice — try again'); };
+        rec.onend = () => { stopVoiceDictation(); };
+        rec.start();
+      } catch {
+        stopVoiceDictation();
+        showToast('Microphone permission denied');
+      }
+    }
+
+    /* ==================== PRIVATE NOTE LOCK (4-DIGIT PIN) ==================== */
+    function getSavedPin() {
+      try { return localStorage.getItem(PIN_STORAGE_KEY) || ''; } catch { return ''; }
+    }
+
+    function toggleLockCurrentNote() {
+      const note = getActiveNote();
+      if (!note) return;
+      const savedPin = getSavedPin();
+      if (!note.locked) {
+        if (!savedPin) {
+          openPinModal('set');
+        } else {
+          note.locked = true;
+          unlockedNoteIds.delete(note.id);
+          saveState();
+          renderAll();
+          showToast('Note locked 🔒');
+        }
+      } else {
+        if (!unlockedNoteIds.has(note.id)) {
+          openPinModal('remove');
+        } else {
+          note.locked = false;
+          unlockedNoteIds.delete(note.id);
+          saveState();
+          renderAll();
+          showToast('Lock removed 🔓');
+        }
+      }
+    }
+
+    function openPinModal(mode) {
+      pinModalMode = mode;
+      const titleEl = document.getElementById('pin-modal-title');
+      const subEl = document.getElementById('pin-modal-sub');
+      const input = document.getElementById('pin-input');
+      input.value = '';
+      if (mode === 'set') {
+        titleEl.textContent = 'Create 4-Digit PIN';
+        subEl.textContent = 'Use this PIN to lock & unlock private notes';
+      } else if (mode === 'remove') {
+        titleEl.textContent = 'Enter PIN to Remove Lock';
+        subEl.textContent = 'Verify your 4-digit PIN';
+      } else {
+        titleEl.textContent = 'Unlock Private Note';
+        subEl.textContent = 'Enter your 4-digit PIN';
+      }
+      const m = document.getElementById('pin-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => input.focus(), 60);
+    }
+
+    function closePinModal() {
+      const m = document.getElementById('pin-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function submitPinModal() {
+      const input = document.getElementById('pin-input');
+      const pin = (input.value || '').replace(/\D/g, '');
+      if (pin.length !== 4) { showToast('Please enter 4 digits'); return; }
+      const note = getActiveNote();
+      if (!note) { closePinModal(); return; }
+
+      if (pinModalMode === 'set') {
+        try { localStorage.setItem(PIN_STORAGE_KEY, pin); } catch {}
+        note.locked = true;
+        unlockedNoteIds.delete(note.id);
+        saveState();
+        closePinModal();
+        renderAll();
+        showToast('PIN saved & note locked 🔒');
+      } else {
+        if (pin !== getSavedPin()) {
+          input.value = '';
+          showToast('Wrong PIN — try again');
+          return;
+        }
+        if (pinModalMode === 'remove') {
+          note.locked = false;
+          unlockedNoteIds.delete(note.id);
+          saveState();
+          closePinModal();
+          renderAll();
+          showToast('Lock removed 🔓');
+        } else {
+          unlockedNoteIds.add(note.id);
+          closePinModal();
+          renderAll();
+          showToast('Note unlocked 🔓');
+        }
+      }
+    }
+
+    /* ==================== FOCUS TIMER & OFFLINE AMBIENT SOUNDS ==================== */
+    function openFocusModal() {
+      updateTimerUI();
+      const m = document.getElementById('focus-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeFocusModal() {
+      const m = document.getElementById('focus-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function setTimerPreset(mins, label) {
+      stopTimerInterval();
+      timer.totalSeconds = mins * 60;
+      timer.remaining = mins * 60;
+      timer.label = label;
+      timer.running = false;
+      updateTimerUI();
+    }
+
+    function stopTimerInterval() {
+      if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
+    }
+
+    function toggleTimer() {
+      if (timer.running) {
+        stopTimerInterval();
+        timer.running = false;
+      } else {
+        if (timer.remaining <= 0) timer.remaining = timer.totalSeconds;
+        timer.running = true;
+        timer.intervalId = setInterval(() => {
+          timer.remaining--;
+          if (timer.remaining <= 0) {
+            timer.remaining = 0;
+            timer.running = false;
+            stopTimerInterval();
+            playCompletionChime();
+            showToast(`${timer.label} complete! 🎉`);
+          }
+          updateTimerUI();
+        }, 1000);
+      }
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      stopTimerInterval();
+      timer.running = false;
+      timer.remaining = timer.totalSeconds;
+      updateTimerUI();
+    }
+
+    function updateTimerUI() {
+      const mins = String(Math.floor(timer.remaining / 60)).padStart(2, '0');
+      const secs = String(timer.remaining % 60).padStart(2, '0');
+      const formatted = `${mins}:${secs}`;
+
+      const disp = document.getElementById('timer-display');
+      const lbl = document.getElementById('focus-session-label');
+      const status = document.getElementById('timer-status-text');
+      const btn = document.getElementById('timer-toggle-btn');
+      const ring = document.getElementById('timer-ring');
+      const hdrLbl = document.getElementById('header-timer-label');
+      const hdrDot = document.getElementById('header-timer-dot');
+
+      if (disp) disp.textContent = formatted;
+      if (lbl) lbl.textContent = timer.label;
+      if (status) status.textContent = timer.running ? 'Stay focused...' : (timer.remaining === 0 ? 'Session done!' : 'Ready to focus');
+      if (btn) btn.textContent = timer.running ? 'Pause' : 'Start Focus';
+      if (ring) {
+        const circ = 502.65;
+        const pct = timer.totalSeconds ? (timer.remaining / timer.totalSeconds) : 0;
+        ring.style.strokeDashoffset = String(circ * (1 - pct));
+      }
+      if (hdrLbl) hdrLbl.textContent = timer.running ? formatted : 'Focus';
+      if (hdrDot) hdrDot.classList.toggle('hidden', !timer.running);
+
+      const activeMins = Math.round(timer.totalSeconds / 60);
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        const isAct = Number(b.dataset.preset) === activeMins;
+        b.className = `preset-btn px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${isAct ? 't-accent-soft t-accent-text' : 't-surface t-muted'}`;
+      });
+      document.querySelectorAll('.sound-opt-btn').forEach(b => {
+        const isAct = b.dataset.sound === ambientSoundType;
+        b.className = `sound-opt-btn py-1.5 rounded-xl text-[12px] font-semibold transition-all ${isAct ? 't-accent-bg shadow-sm' : 't-card t-muted'}`;
+      });
+    }
+
+    function playCompletionChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + idx * 0.16 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.6);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16);
+          osc.stop(ctx.currentTime + idx * 0.16 + 0.65);
+        });
+      } catch {}
+    }
+
+    function stopAmbientSound() {
+      ambientNodes.forEach(n => { try { if (n.stop) n.stop(); n.disconnect(); } catch {} });
+      ambientNodes = [];
+    }
+
+    function setAmbientSound(type) {
+      ambientSoundType = type;
+      stopAmbientSound();
+      updateTimerUI();
+      if (type === 'off') { showToast('Ambient sound off'); return; }
+
+      try {
+        if (!ambientAudioCtx) ambientAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ambientAudioCtx.state === 'suspended') ambientAudioCtx.resume();
+
+        const sampleRate = ambientAudioCtx.sampleRate;
+        const bufferSize = sampleRate * 2;
+        const buffer = ambientAudioCtx.createBuffer(1, bufferSize, sampleRate);
+        const data = buffer.getChannelData(0);
+
+        if (type === 'brown') {
+          let last = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const w = Math.random() * 2 - 1;
+            data[i] = (last + 0.02 * w) / 1.02;
+            last = data[i];
+            data[i] *= 2.8;
+          }
+        } else {
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        }
+
+        const src = ambientAudioCtx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+
+        const filter = ambientAudioCtx.createBiquadFilter();
+        const gain = ambientAudioCtx.createGain();
+
+        if (type === 'rain') {
+          filter.type = 'bandpass';
+          filter.frequency.value = 1100;
+          filter.Q.value = 0.6;
+          gain.gain.value = 0.07;
+        } else if (type === 'brown') {
+          filter.type = 'lowpass';
+          filter.frequency.value = 320;
+          gain.gain.value = 0.16;
+        } else {
+          filter.type = 'lowpass';
+          filter.frequency.value = 520;
+          gain.gain.value = 0.06;
+        }
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ambientAudioCtx.destination);
+        src.start();
+        ambientNodes.push(src, filter, gain);
+        showToast(type === 'rain' ? '🌧️ Rain sound on' : (type === 'brown' ? '🌊 Deep noise on' : '☕ Soft cafe hum on'));
+      } catch {
+        ambientSoundType = 'off';
+        updateTimerUI();
+      }
+    }
+
+    /* ==================== SHARE AS SOCIAL MEDIA IMAGE STUDIO ==================== */
+    function openShareStudio() {
+      const note = getActiveNote();
+      if (!note) { showToast('Select a note first'); return; }
+      if (note.locked && !unlockedNoteIds.has(note.id)) { showToast('Unlock note before sharing'); return; }
+      renderShareControls();
+      const modal = document.getElementById('share-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderShareCanvas();
+    }
+
+    function closeShareStudio() {
+      const modal = document.getElementById('share-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setShareRatio(ratio) {
+      shareConfig.ratio = ratio;
+      renderShareControls();
+      renderShareCanvas();
+    }
+
+    function setShareTheme(id) {
+      shareConfig.themeId = id;
+      renderShareControls();
+      renderShareCanvas();
+    }
+
+    function renderShareControls() {
+      document.querySelectorAll('.ratio-btn').forEach(btn => {
+        const isAct = btn.dataset.ratio === shareConfig.ratio;
+        btn.className = `ratio-btn py-2 rounded-xl text-[12.5px] font-semibold transition-all ${isAct ? 't-accent-bg shadow-sm' : 't-surface t-muted'}`;
+      });
+      const grid = document.getElementById('share-themes-grid');
+      if (grid) {
+        grid.innerHTML = SHARE_THEMES.map(t => `
+          <button onclick="setShareTheme('${t.id}')" class="w-9 h-9 rounded-full border-2 transition-transform ${shareConfig.themeId === t.id ? 'scale-110 border-amber-500' : 'border-transparent'}" style="background:linear-gradient(135deg,${t.bg1},${t.bg2})" aria-label="${t.id}"></button>
+        `).join('');
+      }
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const lines = [];
+      (text || '').split('\n').forEach(para => {
+        if (!para.trim()) { lines.push(''); return; }
+        const words = para.split(' ');
+        let line = '';
+        for (const w of words) {
+          const test = line ? line + ' ' + w : w;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            lines.push(line);
+            line = w;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+      });
+      return lines;
+    }
+
+    function renderShareCanvas() {
+      const note = getActiveNote();
+      const canvas = document.getElementById('share-canvas');
+      if (!note || !canvas) return;
+      const ctx = canvas.getContext('2d');
+      const theme = SHARE_THEMES.find(t => t.id === shareConfig.themeId) || SHARE_THEMES[0];
+
+      const dims = shareConfig.ratio === 'story' ? [1080, 1920] : shareConfig.ratio === 'wide' ? [1600, 900] : [1080, 1080];
+      canvas.width = dims[0];
+      canvas.height = dims[1];
+      const [W, H] = dims;
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, theme.bg1);
+      grad.addColorStop(1, theme.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Card container
+      const pad = Math.round(Math.min(W, H) * 0.085);
+      const cardX = pad, cardY = pad, cardW = W - pad * 2, cardH = H - pad * 2;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.14)';
+      ctx.shadowBlur = 45;
+      ctx.shadowOffsetY = 18;
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 42);
+      ctx.fillStyle = theme.card;
+      ctx.fill();
+      ctx.restore();
+
+      const innerX = cardX + 64;
+      const innerW = cardW - 128;
+      let y = cardY + 76;
+
+      // Optional Date
+      if (document.getElementById('share-opt-date').checked) {
+        ctx.fillStyle = theme.accent;
+        ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(formatFullDate(note.updatedAt).toUpperCase(), innerX, y);
+        y += 52;
+      }
+
+      // Title
+      ctx.fillStyle = theme.text;
+      ctx.font = '700 48px -apple-system, BlinkMacSystemFont, sans-serif';
+      const titleLines = wrapCanvasLines(ctx, note.title || 'Untitled Note', innerW).slice(0, 2);
+      titleLines.forEach(l => { ctx.fillText(l, innerX, y); y += 58; });
+      y += 16;
+
+      // Body Text
+      const maxContentY = cardY + cardH - 120;
+      if (note.content && note.content.trim()) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = '400 30px -apple-system, BlinkMacSystemFont, sans-serif';
+        const bodyLines = wrapCanvasLines(ctx, note.content.trim(), innerW);
+        for (const l of bodyLines) {
+          if (y > maxContentY - 120) { ctx.fillText('…', innerX, y); y += 40; break; }
+          ctx.fillText(l, innerX, y);
+          y += 42;
+        }
+        y += 22;
+      }
+
+      // Checklist
+      if (document.getElementById('share-opt-tasks').checked && note.checklist && note.checklist.length) {
+        ctx.font = '500 28px -apple-system, BlinkMacSystemFont, sans-serif';
+        for (const t of note.checklist) {
+          if (y > maxContentY - 30) break;
+          ctx.beginPath();
+          ctx.arc(innerX + 14, y - 9, 12, 0, Math.PI * 2);
+          if (t.done) {
+            ctx.fillStyle = theme.accent;
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = theme.accent;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          ctx.fillStyle = t.done ? theme.muted : theme.text;
+          ctx.fillText(t.text.slice(0, 48), innerX + 42, y);
+          y += 46;
+        }
+      }
+
+      // Footer
+      const footY = cardY + cardH - 48;
+      const handle = (document.getElementById('share-handle').value || '').trim();
+      const showBrand = document.getElementById('share-opt-brand').checked;
+      ctx.font = '600 24px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = theme.muted;
+      if (handle) ctx.fillText(handle, innerX, footY);
+      if (showBrand) {
+        const brand = 'FocusNotes';
+        const bw = ctx.measureText(brand).width;
+        ctx.fillStyle = theme.accent;
+        ctx.fillText(brand, cardX + cardW - 64 - bw, footY);
+      }
+    }
+
+    function downloadShareImage() {
+      const canvas = document.getElementById('share-canvas');
+      if (!canvas) return;
+      const a = document.createElement('a');
+      a.download = `focusnotes-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('PNG image saved ✓');
+    }
+
+    function copyShareImage() {
+      const canvas = document.getElementById('share-canvas');
+      if (!canvas || !navigator.clipboard || !window.ClipboardItem) {
+        downloadShareImage();
+        return;
+      }
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+          .then(() => showToast('Image copied to clipboard ✓'))
+          .catch(() => downloadShareImage());
+      });
+    }
+
+    function nativeShareImage() {
+      const canvas = document.getElementById('share-canvas');
+      if (!canvas) return;
+      canvas.toBlob(async blob => {
+        if (!blob) return;
+        const file = new File([blob], 'focusnotes.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: 'FocusNotes' });
+            return;
+          } catch {}
+        }
+        downloadShareImage();
+      });
+    }
+
+    /* ==================== PWA SETUP & FULL .ZIP GITHUB UPLOAD KIT ==================== */
+    function generateIconDataUrl(size) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, size, size);
+      g.addColorStop(0, '#F5A623');
+      g.addColorStop(1, '#D98A00');
+      drawRoundedRect(ctx, 0, 0, size, size, size * 0.22);
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = size * 0.085;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(size * 0.28, size * 0.52);
+      ctx.lineTo(size * 0.44, size * 0.67);
+      ctx.lineTo(size * 0.73, size * 0.35);
+      ctx.stroke();
+      return c.toDataURL('image/png');
+    }
+
+    function initPWA() {
+      const icon192 = generateIconDataUrl(192);
+      const appleIcon = document.getElementById('apple-touch-icon');
+      if (appleIcon) appleIcon.href = icon192;
+
+      const isHttp = location.protocol.startsWith('http');
+      const manifestLink = document.getElementById('pwa-manifest');
+      if (isHttp && location.hostname.includes('github.io')) {
+        if (manifestLink) manifestLink.href = './manifest.json';
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+      } else {
+        const inlineManifest = {
+          name: 'FocusNotes — Notes, To-Do & Focus',
+          short_name: 'FocusNotes',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#FAF9F6',
+          theme_color: '#D98A00',
+          icons: [{ src: icon192, sizes: '192x192', type: 'image/png' }]
+        };
+        const blob = new Blob([JSON.stringify(inlineManifest)], { type: 'application/json' });
+        if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+      }
+
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        deferredPrompt = e;
+      });
+    }
+
+    function handleInstallClick() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.finally(() => { deferredPrompt = null; });
+      } else {
+        const m = document.getElementById('install-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+
+    function closeInstallModal() {
+      const m = document.getElementById('install-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openGitHubModal() {
+      const m = document.getElementById('github-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeGitHubModal() {
+      const m = document.getElementById('github-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function dataUrlToUint8(dataUrl) {
+      const bin = atob(dataUrl.split(',')[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    function buildCleanIndexHtml() {
+      const clone = pristineDocClone ? pristineDocClone.cloneNode(true) : document.documentElement.cloneNode(true);
+      ['theme-modal', 'focus-modal', 'share-modal', 'install-modal', 'github-modal', 'pin-modal'].forEach(id => {
+        const el = clone.querySelector('#' + id);
+        if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      });
+      return '<!DOCTYPE html>\n' + clone.outerHTML;
+    }
+
+    // Minimal Pure-JS Store ZIP Builder (Zero External Dependencies)
+    function createZipBlob(files) {
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c >>> 0;
+      }
+      const crc32 = (bytes) => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+      const enc = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const f of files) {
+        const nameBytes = enc.encode(f.name);
+        const data = f.bytes instanceof Uint8Array ? f.bytes : enc.encode(f.content);
+        const crc = crc32(data);
+
+        const lh = new ArrayBuffer(30 + nameBytes.length);
+        const lv = new DataView(lh);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        new Uint8Array(lh, 30).set(nameBytes);
+        localParts.push(new Uint8Array(lh), data);
+
+        const ch = new ArrayBuffer(46 + nameBytes.length);
+        const cv = new DataView(ch);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(ch, 46).set(nameBytes);
+        centralParts.push(new Uint8Array(ch));
+
+        offset += lh.byteLength + data.length;
+      }
+
+      const centralSize = centralParts.reduce((s, a) => s + a.length, 0);
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+
+      return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
+    }
+
+    function downloadFullGitHubZip() {
+      const manifest = JSON.stringify({
+        name: 'FocusNotes — Notes, To-Do & Focus',
+        short_name: 'FocusNotes',
+        start_url: './index.html',
+        display: 'standalone',
+        background_color: '#FAF9F6',
+        theme_color: '#D98A00',
+        icons: [
+          { src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+        ]
+      }, null, 2);
+
+      const sw = `const CACHE='focusnotes-v4';self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png'])));self.skipWaiting();});self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));});`;
+      const readme = `# FocusNotes PWA\n\nA clean, mobile-friendly Apple Notes-inspired Focus, To-Do List, and TXT Notepad PWA.\n\n## Deploy on GitHub Pages\n1. Upload all 6 files to a public GitHub repository.\n2. Open **Settings → Pages → Deploy from branch → main → / (root) → Save**.\n3. Open the live HTTPS URL on your phone and tap **Install App**.\n`;
+
+      const zipBlob = createZipBlob([
+        { name: 'index.html', content: buildCleanIndexHtml() },
+        { name: 'manifest.json', content: manifest },
+        { name: 'sw.js', content: sw },
+        { name: 'icon-192.png', bytes: dataUrlToUint8(generateIconDataUrl(192)) },
+        { name: 'icon-512.png', bytes: dataUrlToUint8(generateIconDataUrl(512)) },
+        { name: 'README.md', content: readme }
+      ]);
+
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'focusnotes-github-pwa.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Downloaded focusnotes-github-pwa.zip 📦');
+    }
+
+    /* ==================== NAVIGATION, MENUS & HELPERS ==================== */
+    function setCategory(cat) {
+      state.category = cat;
+      const visible = getFilteredNotes();
+      if (!visible.some(n => n.id === state.activeNoteId)) {
+        state.activeNoteId = visible[0] ? visible[0].id : null;
+      }
+      renderAll();
+    }
+
+    function setSearch(val) {
+      state.search = val;
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !val);
+      renderNotesList();
+    }
+
+    function clearSearch() {
+      const inp = document.getElementById('search-input');
+      if (inp) inp.value = '';
+      setSearch('');
+    }
+
+    function showMobileEditor() {
+      document.getElementById('sidebar').classList.add('hidden', 'md:flex');
+      const ep = document.getElementById('editor-pane');
+      ep.classList.remove('hidden');
+      ep.classList.add('flex');
+    }
+
+    function showMobileList() {
+      const sb = document.getElementById('sidebar');
+      sb.classList.remove('hidden');
+      sb.classList.add('flex');
+      const ep = document.getElementById('editor-pane');
+      ep.classList.add('hidden');
+      ep.classList.remove('flex');
+    }
+
+    function toggleDesktopSidebar() {
+      document.getElementById('sidebar').classList.toggle('md:hidden');
+    }
+
+    function toggleNewNoteMenu(e) {
+      e.stopPropagation();
+      closeMoreMenu();
+      document.getElementById('new-note-menu').classList.toggle('hidden');
+    }
+
+    function closeNewNoteMenu() {
+      const m = document.getElementById('new-note-menu');
+      if (m) m.classList.add('hidden');
+    }
+
+    function toggleMoreMenu(e) {
+      e.stopPropagation();
+      closeNewNoteMenu();
+      document.getElementById('more-menu').classList.toggle('hidden');
+    }
+
+    function closeMoreMenu() {
+      const m = document.getElementById('more-menu');
+      if (m) m.classList.add('hidden');
+    }
+
+    function autoResize(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.max(140, el.scrollHeight) + 'px';
+    }
+
+    function showToast(msg, undoFn = null) {
+      const t = document.getElementById('toast');
+      const m = document.getElementById('toast-msg');
+      const u = document.getElementById('toast-undo-btn');
+      if (!t || !m) return;
+      m.textContent = msg;
+      toastUndoAction = undoFn;
+      u.classList.toggle('hidden', !undoFn);
+      t.classList.remove('hidden');
+      t.classList.add('flex', 'animate-toast');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        t.classList.add('hidden');
+        t.classList.remove('flex', 'animate-toast');
+        toastUndoAction = null;
+      }, undoFn ? 4200 : 2200);
+    }
+
+    function triggerToastUndo() {
+      if (toastUndoAction) toastUndoAction();
+      const t = document.getElementById('toast');
+      if (t) t.classList.add('hidden');
+      toastUndoAction = null;
+    }
+
+    function formatShortDate(ts) {
+      if (!ts) return '';
+      return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function formatFullDate(ts) {
+      if (!ts) return '';
+      return new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/"/g, '&quot;');
+    }
+
+    /* ==================== BOOTSTRAP ==================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      pristineDocClone = document.documentElement.cloneNode(true);
+      loadCustomTheme();
+      loadState();
+      renderAll();
+      initPWA();
+
+      document.addEventListener('click', () => {
+        closeMoreMenu();
+        closeNewNoteMenu();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          const s = document.getElementById('search-input');
+          if (s) s.focus();
+        } else if (e.altKey && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          createNewNote();
+        } else if (e.key === 'Escape') {
+          closeThemeModal(); closeFocusModal(); closeShareStudio();
+          closeInstallModal(); closeGitHubModal(); closePinModal();
+          closeMoreMenu(); closeNewNoteMenu();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
